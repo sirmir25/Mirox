@@ -31,14 +31,54 @@ build/        Image-build and QEMU-run scripts
 
 ## Build & run
 
-Requires the Rust **nightly** toolchain (pinned in `rust-toolchain.toml`) with
-`rust-src`, plus `qemu`, `mtools`, and OVMF firmware.
+Mirox builds on Linux, Windows, and macOS. Every host needs the pinned Rust
+**nightly** toolchain with `rust-src`, QEMU with OVMF/EDK2 firmware, and mtools.
+The generated image is always `build/mirox.img`.
 
-> **Note:** the kernel uses `build-std`, which needs nightly. If a Homebrew
-> stable `rustc` shadows rustup on your `PATH`, run `rustup default nightly` or
-> put `~/.cargo/bin` ahead of `/opt/homebrew/bin`.
+### Linux
+
+Install host packages (Debian/Ubuntu example):
 
 ```sh
-bash build/make-image.sh   # builds kernel + bootloader, makes build/mirox.img
-bash build/qemu-run.sh     # boots the image in QEMU (serial on stdio)
+sudo apt install qemu-system-x86 ovmf mtools
+rustup toolchain install nightly --component rust-src --target x86_64-unknown-uefi
+bash build/make-image.sh
+bash build/qemu-run.sh
 ```
+
+Fedora uses `qemu-system-x86`, `edk2-ovmf`, and `mtools`; Arch uses `qemu-full`,
+`edk2-ovmf`, and `mtools`. The runner detects their common firmware layouts.
+Set `MIROX_OVMF=/path/to/OVMF_CODE.fd` if your distribution stores it elsewhere.
+
+### Windows
+
+Native PowerShell builds are supported. Install Rust through rustup, QEMU, and
+mtools, make sure their executables are on `PATH`, then run:
+
+```powershell
+rustup toolchain install nightly --component rust-src --target x86_64-unknown-uefi
+powershell -ExecutionPolicy Bypass -File build\make-image.ps1
+powershell -ExecutionPolicy Bypass -File build\qemu-run.ps1
+```
+
+If QEMU's firmware is outside its normal `Program Files` location, set it once:
+
+```powershell
+$env:MIROX_OVMF = "C:\path\to\edk2-x86_64-code.fd"
+```
+
+WSL2 is also supported: install the Linux packages inside WSL and use the Linux
+commands above. Add `-display gtk` or another QEMU display option when a GUI is
+available; the default runner keeps serial output in the terminal.
+
+### macOS
+
+```sh
+brew install qemu mtools
+rustup toolchain install nightly --component rust-src --target x86_64-unknown-uefi
+bash build/make-image.sh
+bash build/qemu-run.sh
+```
+
+The kernel uses Cargo `build-std`, so nightly is required on every host. The
+repository's `rust-toolchain.toml` pins the toolchain and both x86-64 targets.
